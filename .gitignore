@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+*.db.corrupt-*
+backend/yolov8n.pt
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+frontend/node_modules/
+frontend/dist/
+
+# Logs / generated runtime artifacts
+scripts/logs/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

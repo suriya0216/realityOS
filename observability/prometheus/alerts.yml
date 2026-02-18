@@ -1,0 +1,42 @@
+groups:
+  - name: realityos-alert-rules
+    rules:
+      - alert: RealityOSHighRisk
+        expr: realityos_live_risk_probability > 0.70
+        for: 2m
+        labels:
+          severity: critical
+          service: realityos-backend
+        annotations:
+          summary: "RealityOS high risk state"
+          description: "Predicted risk stayed above 70% for at least 2 minutes."
+
+      - alert: RealityOSPipelineErrors
+        expr: increase(realityos_pipeline_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: realityos-backend
+        annotations:
+          summary: "RealityOS pipeline errors detected"
+          description: "Pipeline errors occurred in the last 5 minutes."
+
+      - alert: RealityOSNoPipelineData
+        expr: absent(realityos_pipeline_cycles_total)
+        for: 2m
+        labels:
+          severity: critical
+          service: realityos-backend
+        annotations:
+          summary: "No RealityOS pipeline metrics"
+          description: "Prometheus cannot see pipeline cycle metrics from backend /metrics."
+
+      - alert: RealityOSHighLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(realityos_http_request_latency_seconds_bucket[5m])) by (le)) > 0.4
+        for: 3m
+        labels:
+          severity: warning
+          service: realityos-backend
+        annotations:
+          summary: "RealityOS API p95 latency high"
+          description: "95th percentile API latency is above 400ms for at least 3 minutes."

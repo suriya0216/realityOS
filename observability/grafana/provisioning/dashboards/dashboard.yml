@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: RealityOS
+    orgId: 1
+    folder: RealityOS
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/grafana/dashboards

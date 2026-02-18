@@ -1,0 +1,149 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: realityos-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: realityos
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./backend
+    container_name: realityos-backend
+    environment:
+      APP_NAME: RealityOS API
+      ENVIRONMENT: production
+      LOG_LEVEL: INFO
+      SAMPLE_INTERVAL_SECONDS: 1.0
+      SIMULATION_MODE: "false"
+      PERCEPTION_ALLOW_SIMULATION_FALLBACK: "true"
+      PERCEPTION_RECONNECT_INTERVAL_SECONDS: 2.5
+      PERCEPTION_MAX_CONSECUTIVE_FAILURES: 8
+      PERCEPTION_CAPTURE_WIDTH: 1280
+      PERCEPTION_CAPTURE_HEIGHT: 720
+      PERCEPTION_CAPTURE_BUFFER_SIZE: 2
+      PERCEPTION_RTSP_TRANSPORT_TCP: "true"
+      VIDEO_SOURCE: "0"
+      YOLO_MODEL_PATH: yolov8n.pt
+      YOLO_CONFIDENCE: 0.35
+      DENSITY_MEDIUM_THRESHOLD: 15
+      DENSITY_HIGH_THRESHOLD: 35
+      ENGAGEMENT_TARGET_COUNT: 30
+      RISK_ALERT_THRESHOLD: 0.65
+      ALERT_COOLDOWN_SECONDS: 60
+      ALERT_WEBHOOK_URL: ""
+      ALERT_SLACK_WEBHOOK_URL: ""
+      ALERT_SMS_WEBHOOK_URL: ""
+      ALERT_EMAIL_FROM: ""
+      ALERT_EMAIL_TO: ""
+      ALERT_RETRY_ATTEMPTS: 3
+      ALERT_RETRY_BACKOFF_SECONDS: 1.0
+      ALERT_RETRY_MAX_BACKOFF_SECONDS: 8.0
+      ALERT_RETRY_JITTER_SECONDS: 0.35
+      ALERT_HTTP_TIMEOUT_SECONDS: 6.0
+      SMTP_HOST: ""
+      SMTP_PORT: 587
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      SMTP_USE_TLS: "true"
+      OTEL_ENABLED: "false"
+      OTEL_SERVICE_NAME: realityos-backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
+      OTEL_EXPORTER_HEADERS: ""
+      OTEL_SAMPLING_RATIO: "1.0"
+      AUTH_JWT_SECRET: "replace-this-with-strong-secret-32-chars-minimum"
+      AUTH_JWT_PREVIOUS_SECRETS: "replace-with-previous-rotation-secret-32chars"
+      AUTH_JWT_ACTIVE_KID: "primary"
+      AUTH_JWT_MIN_SECRET_LENGTH: 32
+      AUTH_JWT_ISSUER: "realityos"
+      AUTH_JWT_ALGORITHM: "HS256"
+      AUTH_TOKEN_REVOCATION_ENABLED: "true"
+      SECURITY_FAIL_FAST: "true"
+      SECURITY_REQUIRE_JWT_ROTATION_IN_PRODUCTION: "true"
+      SECURITY_REQUIRE_REDIS_IN_PRODUCTION: "true"
+      SECURITY_REQUIRE_POSTGRES_IN_PRODUCTION: "true"
+      SECURITY_REQUIRE_HTTPS_CORS_IN_PRODUCTION: "false"
+      SECURITY_REQUIRE_LIVE_INPUT_IN_PRODUCTION: "true"
+      REDIS_ENABLED: "true"
+      REDIS_URL: "redis://redis:6379/0"
+      REDIS_PREFIX: "realityos"
+      ADMIN_PASSWORD_HASH: "8f2af7101bd5a61e91bc282417624684bdc60c3833b087804780104bf273bb3e"
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_REQUESTS_PER_MINUTE: 120
+      RATE_LIMIT_WINDOW_SECONDS: 60
+      RATE_LIMIT_EXEMPT_PATHS: "/health,/metrics,/docs,/redoc,/openapi.json"
+      AUDIT_LOG_ENABLED: "true"
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/realityos
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:8080
+      ADMIN_PASSWORD: realityos-admin
+      ADMIN_SESSION_TTL_MINUTES: 480
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: realityos-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  redis:
+    image: redis:7-alpine
+    container_name: realityos-redis
+    ports:
+      - "6379:6379"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: realityos-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    depends_on:
+      - backend
+      - alertmanager
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: realityos-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: realityos-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:
